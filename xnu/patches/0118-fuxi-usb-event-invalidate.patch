@@ -1,0 +1,36 @@
+--- a/bsd/dev/sweet_usb.c
++++ b/bsd/dev/sweet_usb.c
+@@ -271,6 +271,16 @@
+ {
+ 	flush_dcache64((addr64_t)(ud.dma_pa + off), len, TRUE);
+ }
++/*
++ * Device-written buffers (event ring, SETUP packet) must be invalidated
++ * before the CPU reads them: the ring is cacheable and a clean (flush)
++ * would push stale lines back over what DWC3 wrote.
++ */
++static void
++ud_inval(uint32_t off, uint32_t len)
++{
++	invalidate_dcache64((addr64_t)(ud.dma_pa + off), len, TRUE);
++}
+ 
+ static void
+ ud_sleep_ms(unsigned ms)
+@@ -434,6 +444,7 @@
+ static void
+ ud_setup(void)
+ {
++	ud_inval(UD_SETUP, 8);
+ 	const uint8_t *st = (const uint8_t *)(ud.dma + UD_SETUP);
+ 	uint8_t *data = (uint8_t *)(ud.dma + UD_DATA);
+ 	uint8_t type = st[0], req = st[1];
+@@ -797,7 +808,7 @@
+ 	for (;;) {
+ 		uint32_t count = dwc_rd(GEVNTCOUNT) & 0xffff;
+ 		if (count) {
+-			ud_sync(UD_EVT, UD_EVT_SIZE);
++			ud_inval(UD_EVT, UD_EVT_SIZE);
+ 			for (uint32_t done = 0; done < count; done += 4) {
+ 				uint32_t ev = *(volatile uint32_t *)(ud.dma + UD_EVT + ud.evt_pos);
+ 				ud.evt_pos = (ud.evt_pos + 4) % UD_EVT_SIZE;
