@@ -54,13 +54,16 @@ def main():
         # CRLF patch, which then fails to apply on the Linux CI.
         assert PATCH.read_bytes() == expected.encode(), 'P-UNIXNU sources differ; run tools/sync-fuxi-unixnu.py'
     else:
-        PATCH.write_text(expected, newline='\n')
+        # write_bytes: Path.write_text(newline=) needs Python 3.10, and macOS
+        # ships an older python3 (the offstage builder answered "unexpected
+        # keyword argument 'newline'").
+        PATCH.write_bytes(expected.encode())
     with tempfile.TemporaryDirectory(prefix='fuxi-unixnu-check-') as tmp:
         for name, value in before.items():
             if value:
                 dest = Path(tmp) / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_text(value, newline='\n')
+                dest.write_bytes(value.encode())
         subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--check', '-'], input=expected.encode(),
                        cwd=tmp, check=True)
     print('PASS: P-UNIXNU sources match 0106; preceding patches and overlay apply')
