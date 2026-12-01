@@ -846,8 +846,9 @@ sweet_ufs_init(void)
 	uint32_t rw = 0;
 	PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
 #if defined(FUXI)
-    /* Writes need the extent-mapped root on userdata (checked after the GPT read). */
-    if (strcmp(want, "userdata") != 0) rw=0;
+    /* Writes need the extent-mapped root on userdata or ios-root (checked after the GPT read).
+     * ios-root is the GPT-renamed single-extent whole-partition root (2026-12-01 policy change). */
+    if (strcmp(want, "userdata") != 0 && strcmp(want, "ios-root") != 0) rw=0;
 #endif
 	uint32_t cache = 0, wait = 0;
 	PE_parse_boot_argn("ufscache", &cache, sizeof(cache));
@@ -900,7 +901,7 @@ sweet_ufs_init(void)
 		error = ufs_find_partition(want);
 	}
 #if defined(FUXI)
-	if (!error && strcmp(want, "userdata") == 0) {
+	if (!error && (strcmp(want, "userdata") == 0 || strcmp(want, "ios-root") == 0)) {
 		fx_part_first = su.first_block;
 		fx_part_blocks = su.nblocks;
 		error = fx_load_extents();
