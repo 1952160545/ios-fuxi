@@ -41,7 +41,7 @@ reserved = True  # Both supported windows exclude top-of-bank scratch.
 pinned = {
  "gpu": "1a2a419c39046d3141fc5fed5aa7f971de2db40cc7a1d89693c3e26fad64dd98",
  "sqe": "6d38046654333a6a5a4ee77ab67abc24e3c0c5c68237513afe98e94da8fc9fcc",
- "zap": "86e4c3f61d4ddbe581405f4cc496182cf385bee39aaefec61639a31d3619fd35",
+ "zap": "bf6ed8269a1cf97e26643c58f735fbc828b74489895dce595dfb8a883446797d",
 }
 lines = ['.section .gpu_fw,"a"']
 for src, name in ((gmu, 'gpu'), (sqe, 'sqe'), (zap, 'zap')):
@@ -63,8 +63,8 @@ FWPY
 # incbin avoids C absolute pointers in an Image loaded at an arbitrary PA.
 printf '.section .payload,"a"\n.incbin "%s"\n' "$payload" > "$out/payload.S"
 flags=(--target=aarch64-none-elf -O2 -ffreestanding -fno-builtin -nostdlib
-       -fno-pic -fno-stack-protector -mgeneral-regs-only -mstrict-align -Wall -Wextra -Werror -DFUXI=1 -DFUXI_XNU_LOADER=1 -I..)
-for source in start.S loader.c ../console.c ../fuxi-probe/probe.c; do
+       -fno-pic -fno-stack-protector -mgeneral-regs-only -mstrict-align -Wall -Wextra -Werror -Wno-unterminated-string-initialization -DFUXI=1 -DFUXI_XNU_LOADER=1 -I..)
+for source in start.S loader.c ../console.c ../fuxi-probe/probe.c ../fuxi-probe/ufslog.c; do
  name=$(basename "${source%.*}")
  "$CLANG" "${flags[@]}" -c "$source" -o "$out/$name.o"
  if [[ $source == *.c ]] && "$READELF" -r "$out/$name.o" | grep -q R_AARCH64_ABS; then
@@ -73,7 +73,7 @@ for source in start.S loader.c ../console.c ../fuxi-probe/probe.c; do
 done
 "$CLANG" "${flags[@]}" -c "$out/payload.S" -o "$out/payload.o"
 "$CLANG" "${flags[@]}" -c "$out/gpu-fw.S" -o "$out/gpu-fw.o"
-"$LLD" -T loader.ld --build-id=none "$out/start.o" "$out/loader.o" "$out/console.o" "$out/probe.o" "$out/gpu-fw.o" "$out/payload.o" -o "$out/loader.elf"
+"$LLD" -T loader.ld --build-id=none "$out/start.o" "$out/loader.o" "$out/console.o" "$out/probe.o" "$out/ufslog.o" "$out/gpu-fw.o" "$out/payload.o" -o "$out/loader.elf"
 python3 - "$out/loader.elf" "$READELF" <<'GPUCHECK'
 import re, subprocess, sys
 sections = subprocess.check_output([sys.argv[2], '-SW', sys.argv[1]], text=True)

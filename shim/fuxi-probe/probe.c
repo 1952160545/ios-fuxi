@@ -8,6 +8,8 @@
 #include <stdbool.h>
 #include "../font.h"
 #include "monitor.h"
+/* sweetlog pull (ufslog.c): one block of the userdata log window per request. */
+const void *ufslog_block(uint32_t index, uint32_t *status);
 #define printf(...) ((void)0)
 #define rsr(r) ({ uint64_t v; __asm__ volatile("mrs %0, " r : "=r"(v)); v; })
 static void *memset(void *dst, int c, size_t n)
@@ -1264,6 +1266,21 @@ ud_setup(void)
         ud.audio_out = true; ud.out_index = (uint16_t)(st[4] | st[5] << 8); ud.out_length = length;
     } else if (type == 0xc0 && req == 0x48) {
         memcpy(data, monitor_error, sizeof(monitor_error)); n=sizeof(monitor_error);
+    } else if (type == 0xc0 && req == 0x5e && value == 0x4c47) {
+        /*
+         * sweetlog pull: value 'GL', index = block of the 1025-block window at
+         * the tail of userdata (see ufslog.c). The kernel writes its console
+         * ring there, so this recovers a boot log even after the USB link of
+         * the running kernel is gone. Read-only.
+         */
+        uint32_t st5 = 0;
+        unsigned blkidx = st[4] | (unsigned)st[5] << 8;
+        const void *blk = ufslog_block(blkidx, &st5);
+        if (!blk) {
+            ((uint32_t *)data)[0] = 0xbadd0000u | st5; n = 16;
+        } else {
+            memcpy(data, blk, 4096); n = 4096;
+        }
 #if defined(FUXI_XNU_LOADER)
     } else if (type == 0xc0 && req == 0x49 && value == 0x584e && monitor_report[MON_ACTIVE] && !gpu_gmu_started) {
         monitor_report[MON_LAUNCH]=1;
