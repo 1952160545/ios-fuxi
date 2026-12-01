@@ -1,0 +1,32 @@
+--- a/bsd/dev/sweet_usb.c
++++ b/bsd/dev/sweet_usb.c
+@@ -167,6 +167,7 @@
+ #define GEVNTSIZ        0xc408
+ #define GEVNTCOUNT      0xc40c
+ #define DCFG            0xc700
++#define GUSB2PHYCFG     0xc200
+ #define DCTL            0xc704
+ #define DEVTEN          0xc708
+ #define DSTS            0xc70c
+@@ -941,6 +942,21 @@
+ 		delay(1000);
+ 	}
+ 	printf("SWEET USB: running (DSTS 0x%08x after %d ms), DMA at 0x%llx\n", dwc_rd(DSTS), i, ud.dma_pa);
++	/*
++	 * sweetusb=3: freeze here so the screen keeps the state. The console
++	 * scrolls these lines away within a second otherwise, and the USB link
++	 * itself dies at the soft reset above, so the screen is the only channel.
++	 */
++	{
++		int dbg = 0;
++		PE_parse_boot_argn("sweetusb", &dbg, sizeof(dbg));
++		if (dbg >= 3) {
++			panic("SWEET USB probe: DCTL 0x%08x DSTS 0x%08x GCTL 0x%08x GUSB2PHYCFG 0x%08x "
++			    "GEVNTCOUNT %u GEVNTSIZ 0x%08x DCFG 0x%08x DALEPENA 0x%08x",
++			    dwc_rd(DCTL), dwc_rd(DSTS), dwc_rd(GCTL), dwc_rd(GUSB2PHYCFG),
++			    dwc_rd(GEVNTCOUNT), dwc_rd(GEVNTSIZ), dwc_rd(DCFG), dwc_rd(DALEPENA));
++		}
++	}
+ 	if (kernel_thread_start(ud_thread, NULL, &thread) == KERN_SUCCESS) {
+ 		thread_deallocate(thread);
+ 	}
