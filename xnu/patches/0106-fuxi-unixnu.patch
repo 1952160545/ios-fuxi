@@ -258,18 +258,7 @@
  #if defined(FUXI)
      uint32_t requested=0;
      if (!PE_parse_boot_argn("fuxi_ufs_probe", &requested, sizeof(requested)) || requested!=1)
-@@ -762,14 +846,21 @@
- 	uint32_t rw = 0;
- 	PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
- #if defined(FUXI)
--    /* Writes need the extent-mapped root on userdata (checked after the GPT read). */
--    if (strcmp(want, "userdata") != 0) rw=0;
-+    /* Writes need the extent-mapped root on userdata or ios-root (checked after the GPT read).
-+     * ios-root is the GPT-renamed single-extent whole-partition root (2026-12-01 policy change). */
-+    if (strcmp(want, "userdata") != 0 && strcmp(want, "ios-root") != 0) rw=0;
- #endif
- 	uint32_t cache = 0, wait = 0;
- 	PE_parse_boot_argn("ufscache", &cache, sizeof(cache));
+@@ -770,6 +854,12 @@
  	PE_parse_boot_argn("ufswait", &wait, sizeof(wait));
  	su.cache = (cache == 1);
  	su.wait = (wait == 1);
@@ -282,16 +271,19 @@
  
  	su.regs = ml_io_map(reg[0], reg[1]);
  	if (kmem_alloc_contig(kernel_map, &su.dma, DMA_SIZE, PAGE_MASK, 0, 0,
-@@ -810,7 +901,7 @@
- 		error = ufs_find_partition(want);
- 	}
- #if defined(FUXI)
--	if (!error && strcmp(want, "userdata") == 0) {
-+	if (!error && (strcmp(want, "userdata") == 0 || strcmp(want, "ios-root") == 0)) {
- 		fx_part_first = su.first_block;
- 		fx_part_blocks = su.nblocks;
- 		error = fx_load_extents();
-@@ -985,6 +1076,7 @@
+@@ -861,6 +951,11 @@
+ 	fuxi_keys_init();
+ 	/* WCN7850 PCIe0/MHI probe, boot-arg fuxiwlan (bsd/dev/fuxi_wlan.c). */
+ 	fuxi_wlan_init();
++	/*
++	 * DWC3 state probe / device mode (bsd/dev/sweet_usb.c). Self-gated by the
++	 * sweetusb boot-arg: absent or 1 reports state only, 2 starts the gadget.
++	 */
++	sweet_usb_probe();
+ #else
+ 	sweet_log_start();
+ 	sweet_sample_start();
+@@ -985,6 +1080,7 @@
  		int error = 0;
  
  		lck_mtx_lock(&sweet_ufs_lock);
