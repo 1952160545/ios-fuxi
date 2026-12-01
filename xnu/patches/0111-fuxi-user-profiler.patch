@@ -18,7 +18,7 @@
  extern void sweet_keys_init(void);
  extern void sweet_touch_init(void);
  extern void fuxi_touch_init(void);
-@@ -941,6 +942,7 @@
+@@ -942,6 +943,7 @@
  	 * Stack sampler only, and only on request. sweet_log_start() stays off: it
  	 * would write the tail of ufsroot0, which here is the HFS image itself.
  	 */
