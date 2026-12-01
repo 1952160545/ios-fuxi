@@ -1,0 +1,36 @@
+--- a/bsd/dev/sweet_usb.c
++++ b/bsd/dev/sweet_usb.c
+@@ -77,7 +77,6 @@
+ sweet_usb_probe(void)
+ {
+ 	int enabled = 1;
+-	uint32_t gdscr, cbcr[sizeof(usb_cbcr) / sizeof(usb_cbcr[0])];
+ 	bool clocks_on = true;
+ 
+ 	/* sweetusb=0 off, 1 (default) report state only, 2 also start the USB device */
+@@ -85,6 +84,17 @@
+ 	if (!enabled) {
+ 		return;
+ 	}
++#if defined(FUXI)
++	/*
++	 * Fuxi is SM8550 and its GCC layout differs from SM7150 (sweet), where
++	 * 0x0f004 is the USB30_PRIM GDSCR. Reading that offset on fuxi aborts the
++	 * kernel. The bootloader leaves USB30 powered and clocked for fastboot and
++	 * probe.c reads DWC3 at 0xa600000 straight after boot, so skip the GCC
++	 * state check and go to the controller.
++	 */
++	printf("SWEET USB: GCC state check skipped on fuxi (bootloader leaves USB on)\n");
++#else
++	uint32_t gdscr, cbcr[sizeof(usb_cbcr) / sizeof(usb_cbcr[0])];
+ 	vm_offset_t gcc = ml_io_map(GCC_PA, GCC_SIZE);
+ 	if (gcc == 0) {
+ 		printf("SWEET USB: GCC map failed\n");
+@@ -103,6 +113,7 @@
+ 		printf("SWEET USB: controller unpowered or unclocked; DWC3 not read\n");
+ 		return;
+ 	}
++#endif
+ 	vm_offset_t dwc = ml_io_map(DWC3_PA, DWC3_SIZE);
+ 	if (dwc == 0) {
+ 		printf("SWEET USB: DWC3 map failed\n");
