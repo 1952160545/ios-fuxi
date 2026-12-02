@@ -1881,6 +1881,18 @@ static NSString *surfaceDescriptorText(IOSurfaceRef surface,NSUInteger plane){
  dispatch_data_t data=dispatch_data_create(bytes.bytes,bytes.length,dispatch_get_global_queue(0,0),DISPATCH_DATA_DESTRUCTOR_DEFAULT);
  id result=[self newLibraryWithData:data error:error];dispatch_release(data);return result;
 }
+// CoreImage loads ci_stdlib.metallib/ci_filters.metallib (file_type 1), which m2v
+// rejects (only file_type 0/2), then falls back to compiling Metal SOURCE at
+// runtime. Compiling needs the compiler LLVM version query this frontend does
+// not implement; refusing cleanly keeps CI's fallback from raising
+// NSInvalidArgumentException out of _MTLGetMTLCompilerLLVMVersionForDevice.
+- (id)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options error:(NSError **)error {CENSUS();FUXI_PHASE(newOther);
+ if(error)*error=nil;if(clientMode==fuxi::ClientMode::census)return nil;
+ return metalError(error,"runtime Metal source compilation unavailable");
+}
+- (void)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)options completionHandler:(MTLNewLibraryCompletionHandler)handler {CENSUS();FUXI_PHASE(newOther);
+ if(!handler){unsupported(self,_cmd);return;}NSError *error=nil;handler(nil,metalError(&error,"runtime Metal source compilation unavailable"));
+}
 - (id)newTextureWithDescriptor:(MTLTextureDescriptor *)d {CENSUS();FUXI_PHASE(newTexture);
  if(clientMode==fuxi::ClientMode::census)return nil;
  if(!textureDescriptorAccepted(d,owner(self)->backend->maxTextureDimension()))return nil;
